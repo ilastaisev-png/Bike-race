@@ -861,3 +861,47 @@ function drawBikeAndRider() {
     ctx.save(); ctx.translate(9, -11 + fDrop * 0.45); ctx.rotate(-0.68); ctx.fillStyle = '#18181b'; ctx.font = 'bold 4.5px sans-serif'; ctx.fillText('SANTA CRUZ', -14, 1.5); ctx.restore();
     ctx.strokeStyle = '#eab308'; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(headTop.x, headTop.y - 3); ctx.lineTo(frontAxle.x, frontAxle.y); ctx.stroke();
     const midForkX = frontAxle.x + (headTop.x - frontAxle.x) * 0.56, midForkY = frontAxle.y + (headTop.y - frontAxle.y) * 0.56;
+    ctx.strokeStyle = '#ff6b00'; ctx.lineWidth = 5.5; ctx.beginPath(); ctx.moveTo(frontAxle.x, frontAxle.y); ctx.lineTo(midForkX, midForkY); ctx.stroke();
+    ctx.strokeStyle = '#181a1f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(headTop.x - 2, headTop.y); ctx.lineTo(headTop.x + 3, headTop.y); ctx.moveTo(headBot.x - 2, headBot.y); ctx.lineTo(headBot.x + 3, headBot.y); ctx.stroke();
+  } else {
+    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 4.2; ctx.lineJoin = 'round'; ctx.beginPath();
+    ctx.moveTo(rearAxle.x, rearAxle.y); ctx.lineTo(bb.x, bb.y); ctx.moveTo(rearAxle.x, rearAxle.y); ctx.lineTo(seatTop.x + 6, seatTop.y + 4);
+    ctx.moveTo(bb.x, bb.y); ctx.lineTo(headBot.x, headBot.y); ctx.lineTo(headTop.x, headTop.y); ctx.lineTo(seatTop.x, seatTop.y); ctx.lineTo(bb.x, bb.y); ctx.stroke();
+    ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(bb.x + 3, bb.y - 3); ctx.lineTo(headBot.x - 2, headBot.y + 2); ctx.stroke();
+    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(headBot.x, headBot.y); ctx.lineTo(frontAxle.x, frontAxle.y); ctx.stroke();
+    const midForkX = frontAxle.x + (headBot.x - frontAxle.x) * 0.58, midForkY = frontAxle.y + (headBot.y - frontAxle.y) * 0.58;
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 5.2; ctx.beginPath(); ctx.moveTo(frontAxle.x, frontAxle.y); ctx.lineTo(midForkX, midForkY); ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#111827'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(seatTop.x - 7, seatTop.y - 2); ctx.lineTo(seatTop.x + 6, seatTop.y - 1); ctx.stroke();
+  const barPos = { x: headTop.x - 2, y: headTop.y - 5 };
+  ctx.strokeStyle = '#111827'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(headTop.x, headTop.y); ctx.lineTo(barPos.x, barPos.y); ctx.stroke();
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(bb.x - 7, bb.y); ctx.lineTo(bb.x + 7, bb.y); ctx.stroke();
+
+  const bodyDrop = (fDrop + sDrop) * 0.35;
+  const hip = { x: -13, y: -27 + bodyDrop }, shoulder = { x: 5, y: -47 + bodyDrop * 0.9 }, head = { x: 9, y: -57 + bodyDrop * 0.85 };
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(-4, -13 + bodyDrop * 0.5); ctx.lineTo(bb.x + 2, bb.y); ctx.stroke();
+  ctx.strokeStyle = isHardtail ? '#2563eb' : '#ea580c'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(shoulder.x, shoulder.y); ctx.stroke();
+  ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.moveTo(shoulder.x, shoulder.y); ctx.lineTo(13, -38 + bodyDrop * 0.7); ctx.lineTo(barPos.x, barPos.y); ctx.stroke();
+  ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(head.x, head.y, 7.2, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = isHardtail ? '#2563eb' : '#ff6b00'; ctx.beginPath(); ctx.moveTo(head.x + 1, head.y - 6); ctx.lineTo(head.x + 10, head.y - 4); ctx.lineTo(head.x + 4, head.y - 2); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#0f172a'; ctx.fillRect(head.x + 2, head.y - 2.5, 5.5, 3.5);
+  ctx.restore();
+}
+
+function drawParticles() {
+  for (const p of particles) { ctx.globalAlpha = Math.max(0, p.alpha); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x - camX, p.y - camY, p.r, 0, Math.PI * 2); ctx.fill(); }
+  ctx.globalAlpha = 1;
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  updatePhysics(dt); drawBackground(); drawTerrain(); drawParticles(); drawBikeAndRider();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
