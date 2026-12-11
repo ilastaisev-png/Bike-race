@@ -378,3 +378,326 @@ function playHubClick(speed) {
 }
 
 // --- Управление ---
+const input = { back: false, fwd: false, brake: false, pedal: false };
+function bindBtn(id, key) {
+  const el = document.getElementById(id);
+  const on = (e) => {
+    e.preventDefault();
+    initAudio();
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    input[key] = true;
+    el.classList.add('active');
+  };
+  const off = (e) => {
+    e.preventDefault();
+    input[key] = false;
+    el.classList.remove('active');
+  };
+  el.addEventListener('touchstart', on, { passive: false });
+  el.addEventListener('touchend', off, { passive: false });
+  el.addEventListener('touchcancel', off, { passive: false });
+  el.addEventListener('mousedown', on);
+  el.addEventListener('mouseup', off);
+  el.addEventListener('mouseleave', off);
+}
+bindBtn('btnBack', 'back');
+bindBtn('btnFwd', 'fwd');
+bindBtn('btnBrake', 'brake');
+bindBtn('btnPedal', 'pedal');
+
+window.addEventListener('keydown', (e) => {
+  initAudio();
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.back = true;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') input.fwd = true;
+  if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'Space') input.brake = true;
+  if (e.code === 'ArrowUp' || e.code === 'KeyW') input.pedal = true;
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.back = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') input.fwd = false;
+  if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'Space') input.brake = false;
+  if (e.code === 'ArrowUp' || e.code === 'KeyW') input.pedal = false;
+});
+
+let paused = false;
+document.getElementById('pauseBtn').onclick = () => {
+  paused = !paused;
+  document.getElementById('pauseBtn').textContent = paused ? '▶' : '⏸';
+};
+document.getElementById('soundBtn').onclick = () => {
+  initAudio();
+  soundEnabled = !soundEnabled;
+  document.getElementById('soundBtn').textContent = soundEnabled ? '🔊' : '🔇';
+  if (!soundEnabled && tireGain) tireGain.gain.value = 0;
+};
+
+let currentTrack = 'alps';
+let currentBike = 'v10';
+
+function getTerrainInfo(x) {
+  if (currentTrack === 'city_street') {
+    const y = 380;
+    return { y, slope: 0, isKicker: false };
+  }
+  if (currentTrack === 'city_pump' || currentTrack === 'forest_pump') {
+    const amp = currentTrack === 'city_pump' ? 28 : 34;
+    const freq = 0.0085;
+    const y = 370 + Math.sin(x * freq) * amp + Math.sin(x * freq * 2) * (amp * 0.25);
+    const dy = Math.cos(x * freq) * amp * freq + Math.cos(x * freq * 2) * (amp * 0.5 * freq);
+    return { y, slope: Math.atan(dy), isKicker: false };
+  }
+  if (currentTrack === 'bigair') {
+    const period = 1150;
+    const local = ((x % period) + period) % period;
+    let y = 380;
+    let dy = 0;
+    let isKicker = false;
+    if (x < 300) {
+      y = 380;
+    } else if (local < 360) {
+      const t = local / 360;
+      y = 360 + Math.sin(t * Math.PI) * 35;
+      dy = Math.cos(t * Math.PI) * 35 * (Math.PI / 360);
+    } else if (local < 560) {
+      const t = (local - 360) / 200;
+      y = 360 - Math.pow(t, 1.65) * 115;
+      dy = -1.65 * Math.pow(t, 0.65) * (115 / 200);
+      if (t > 0.78) isKicker = true;
+    } else if (local < 790) {
+      const t = (local - 560) / 230;
+      y = 245 + Math.sin(t * Math.PI) * 165;
+      dy = Math.cos(t * Math.PI) * 165 * (Math.PI / 230);
+    } else if (local < 1030) {
+      const t = (local - 790) / 240;
+      y = 245 + t * 115;
+      dy = 115 / 240;
+    } else {
+      y = 360;
+    }
+    return { y, slope: Math.atan(dy), isKicker };
+  }
+  if (x < 220) return { y: 360, slope: 0, isKicker: false };
+  const s = x - 220;
+  let y = 360 + s * 0.08 + Math.sin(s * 0.0032) * 85 + Math.sin(s * 0.0085) * 32;
+  let dy = 0.08 + Math.cos(s * 0.0032) * 85 * 0.0032 + Math.cos(s * 0.0085) * 32 * 0.0085;
+  const kPeriod = 980;
+  const kl = s % kPeriod;
+  let isKicker = false;
+  if (kl > 550 && kl < 700) {
+    const t = (kl - 550) / 150;
+    y -= Math.pow(t, 1.6) * 58;
+    dy -= 1.6 * Math.pow(t, 0.6) * (58 / 150);
+    if (t > 0.75) isKicker = true;
+  } else if (kl >= 700 && kl < 820) {
+    const t = (kl - 700) / 120;
+    y -= (1 - t) * 58;
+    dy += 58 / 120;
+  }
+  return { y, slope: Math.atan(dy), isKicker };
+}
+
+const bike = {
+  x: 120,
+  y: 300,
+  vx: 0,
+  vy: 0,
+  angle: 0,
+  angVel: 0,
+  wheelRot: 0,
+  forkComp: 0.12,
+  forkVel: 0,
+  shockComp: 0.14,
+  shockVel: 0,
+  grounded: true,
+  wheelieTimer: 0,
+  crashTimer: 0
+};
+
+let particles = [];
+let camX = 0, camY = 0;
+
+function resetBike(full = false) {
+  if (full) bike.x = 120;
+  const t = getTerrainInfo(bike.x);
+  bike.y = t.y - 44;
+  bike.vx = 0;
+  bike.vy = 0;
+  bike.angle = t.slope;
+  bike.angVel = 0;
+  bike.forkComp = 0.12;
+  bike.forkVel = 0;
+  bike.shockComp = 0.14;
+  bike.shockVel = 0;
+  bike.grounded = true;
+  bike.crashTimer = 0;
+  particles = [];
+}
+
+document.getElementById('resetBtn').onclick = () => resetBike(false);
+document.getElementById('trackSelect').onchange = (e) => {
+  currentTrack = e.target.value;
+  resetBike(true);
+};
+document.getElementById('bikeSelect').onchange = (e) => {
+  currentBike = e.target.value;
+  resetBike(false);
+};
+
+resetBike(true);
+
+function spawnDust(x, y, count, color, speedScale = 1) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y,
+      vx: (-1.5 - Math.random() * 3.5) * speedScale,
+      vy: (-0.8 - Math.random() * 2.8) * speedScale,
+      r: 2 + Math.random() * 3.5,
+      alpha: 0.85,
+      color
+    });
+  }
+}
+
+function updatePhysics(dt) {
+  if (paused) return;
+
+  const isHardtail = currentBike === 'gt';
+  const subSteps = 6;
+  const sdt = dt / subSteps;
+
+  const wheelRadius = 21;
+  const wheelBase = 68;
+  const halfBase = wheelBase * 0.5;
+
+  for (let s = 0; s < subSteps; s++) {
+    if (bike.crashTimer > 0) {
+      bike.crashTimer -= sdt;
+      bike.vx *= 0.96;
+      const tMid = getTerrainInfo(bike.x);
+      if (bike.y > tMid.y - 22) {
+        bike.y = tMid.y - 22;
+        bike.vy = 0;
+      }
+      if (bike.crashTimer <= 0) {
+        resetBike(false);
+      }
+      continue;
+    }
+
+    bike.vy += 1280 * sdt;
+
+    bike.x += bike.vx * sdt;
+    bike.y += bike.vy * sdt;
+    bike.angle += bike.angVel * sdt;
+
+    const cosA = Math.cos(bike.angle);
+    const sinA = Math.sin(bike.angle);
+
+    const rearX = bike.x - cosA * halfBase;
+    const rearY = bike.y - sinA * halfBase;
+    const frontX = bike.x + cosA * halfBase;
+    const frontY = bike.y + sinA * halfBase;
+
+    const tRear = getTerrainInfo(rearX);
+    const tFront = getTerrainInfo(frontX);
+    const tCenter = getTerrainInfo(bike.x);
+
+    const rearPen = (rearY + wheelRadius) - tRear.y;
+    const frontPen = (frontY + wheelRadius) - tFront.y;
+
+    const wasGrounded = bike.grounded;
+    bike.grounded = (rearPen >= -2 || frontPen >= -2);
+
+    const upY = -cosA;
+    if (upY > 0.35 && (bike.y - 25 > tCenter.y - 12)) {
+      bike.crashTimer = 0.7;
+      spawnDust(bike.x, tCenter.y, 12, '#cbd5e1', 1.2);
+      playLandingSound(0.8);
+      continue;
+    }
+
+    if (rearPen > 0 || frontPen > 0) {
+      if (!wasGrounded && bike.vy > 110) {
+        const impact = Math.min(1.0, bike.vy / 680);
+        bike.forkVel += impact * 16;
+        if (!isHardtail) bike.shockVel += impact * 18;
+        playLandingSound(impact);
+        spawnDust(bike.x, tCenter.y, Math.floor(8 + impact * 10),
+          currentTrack.startsWith('city') ? '#94a3b8' : '#78553a', 1.1);
+      }
+
+      if ((tFront.isKicker || tRear.isKicker) && bike.vx > 260 && !input.brake) {
+      } else {
+        if (rearPen > 0 && frontPen > 0) {
+          const avgPen = (rearPen + frontPen) * 0.5;
+          bike.y -= avgPen;
+          const targetSlope = Math.atan2(tFront.y - tRear.y, frontX - rearX);
+          let diff = targetSlope - bike.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+
+          if (Math.abs(diff) > 0.12) {
+            if (diff > 0) bike.forkVel += Math.min(12, diff * 18);
+            else if (!isHardtail) bike.shockVel += Math.min(12, -diff * 18);
+          }
+
+          bike.angle += diff * 0.38;
+          bike.angVel *= 0.65;
+
+          const slopeX = Math.cos(targetSlope);
+          const slopeY = Math.sin(targetSlope);
+          const dot = bike.vx * slopeX + bike.vy * slopeY;
+          if (dot > 0) {
+            bike.vx = slopeX * dot;
+            bike.vy = slopeY * dot;
+          } else {
+            bike.vx *= 0.92;
+            bike.vy = 0;
+          }
+        } else if (rearPen > 0) {
+          bike.y -= rearPen;
+          if (bike.vy > 0) {
+            if (!isHardtail) bike.shockVel += Math.min(10, bike.vy * 0.02);
+            bike.vy = 0;
+          }
+          const relAngle = bike.angle - tRear.slope;
+          if (!input.back) {
+            bike.angVel += 4.2 * sdt;
+          }
+          if (relAngle < -0.95) {
+            bike.angle = tRear.slope - 0.95;
+            bike.angVel = Math.max(0, bike.angVel);
+          }
+        } else if (frontPen > 0) {
+          bike.y -= frontPen;
+          if (bike.vy > 0) {
+            bike.forkVel += Math.min(12, bike.vy * 0.025);
+            bike.vy = 0;
+          }
+          const relAngle = bike.angle - tFront.slope;
+          if (!input.fwd) {
+            bike.angVel -= 4.5 * sdt;
+          }
+          if (relAngle > 0.85) {
+            bike.angle = tFront.slope + 0.85;
+            bike.angVel = Math.min(0, bike.angVel);
+          }
+        }
+      }
+    }
+
+    const slope = tCenter.slope;
+    if (bike.grounded) {
+      bike.vx += Math.sin(slope) * 420 * sdt;
+
+      if (input.pedal) {
+        const maxSpd = isHardtail ? 560 : 640;
+        const accel = isHardtail ? 480 : 450;
+        if (bike.vx < maxSpd) {
+          bike.vx += accel * sdt;
+        }
+        if (!isHardtail) bike.shockComp = Math.min(0.85, bike.shockComp + 0.18 * sdt);
+        if (bike.vx > 80 && Math.random() < 0.25) {
+          spawnDust(rearX, tRear.y, 1, currentTrack.startsWith('city') ? '#94a3b8' : '#78553a', 0.6);
+        }
+      } else if (input.brake) {
