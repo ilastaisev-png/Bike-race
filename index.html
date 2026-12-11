@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MTB Freeride & Stunt: Santa Cruz V10 / GT Avalanche 2.0</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  body {
+    background: #14171c;
+    color: #f0f3f7;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .game-wrapper {
+    width: 100%;
+    max-width: 720px;
+    background: #1b1f26;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  .canvas-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    max-height: 52vh;
+    background: #0d131a;
+    overflow: hidden;
+    border-bottom: 1px solid #2b313c;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .top-controls {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    gap: 10px;
+    z-index: 10;
+  }
+  .icon-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(24, 28, 36, 0.72);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.15s;
+  }
+  .icon-btn:active {
+    transform: scale(0.92);
+    background: rgba(50, 58, 72, 0.9);
+  }
+  .susp-hud {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    background: rgba(20, 24, 31, 0.75);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 145px;
+    z-index: 10;
+  }
+  .susp-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #dbe2ec;
+  }
+  .bar-bg {
+    width: 76px;
+    height: 7px;
+    background: rgba(255,255,255,0.14);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .bar-fill-fork {
+    height: 100%;
+    width: 15%;
+    background: linear-gradient(90deg, #ff8c00, #ffb703);
+    border-radius: 99px;
+    transition: width 0.04s linear;
+  }
+  .bar-fill-shock {
+    height: 100%;
+    width: 15%;
+    background: linear-gradient(90deg, #ef4444, #fb7185);
+    border-radius: 99px;
+    transition: width 0.04s linear;
+  }
+  .telemetry {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 12px 10px;
+    background: #20252e;
+    border-bottom: 1px solid #2c3340;
+    text-align: center;
+  }
+  .tel-item span {
+    display: block;
+    font-size: 12px;
+    color: #9aa5b4;
+    margin-bottom: 3px;
+  }
+  .tel-item strong {
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 12px 10px 8px;
+  }
+  .ctrl-btn {
+    background: #2b313d;
+    border: 1px solid #3c4454;
+    border-radius: 18px;
+    color: #f8fafc;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 16px 4px;
+    text-align: center;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background 0.08s, transform 0.08s;
+  }
+  .ctrl-btn.active, .ctrl-btn:active {
+    background: #3f4859;
+    border-color: #60a5fa;
+    transform: scale(0.96);
+  }
+  .selectors-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+    padding: 6px 10px 16px;
+    align-items: end;
+  }
+  .sel-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sel-group label {
+    font-size: 11px;
+    color: #9aa5b4;
+    padding-left: 4px;
+  }
+  select {
+    width: 100%;
+    background: #262c36;
+    color: #f1f5f9;
+    border: 1px solid #384150;
+    border-radius: 12px;
+    padding: 10px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    outline: none;
+  }
+  .reset-btn {
+    background: #2b313d;
+    border: 1px solid #3c4454;
+    color: #f8fafc;
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .reset-btn:active {
+    background: #3f4859;
+  }
+</style>
+</head>
+<body>
+
+<div class="game-wrapper">
+  <div class="canvas-box">
+    <canvas id="gameCanvas"></canvas>
+    <div class="top-controls">
+      <button class="icon-btn" id="soundBtn" title="Звук">🔊</button>
+      <button class="icon-btn" id="pauseBtn" title="Пауза">⏸</button>
+    </div>
+    <div class="susp-hud">
+      <div class="susp-row">
+        <span>Вилка</span>
+        <div class="bar-bg"><div class="bar-fill-fork" id="forkBar"></div></div>
+      </div>
+      <div class="susp-row">
+        <span>Аморт.</span>
+        <div class="bar-bg"><div class="bar-fill-shock" id="shockBar"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="telemetry">
+    <div class="tel-item">
+      <span>Скорость</span>
+      <strong id="speedVal">0 км/ч</strong>
+    </div>
+    <div class="tel-item">
+      <span>Ход вилки</span>
+      <strong id="forkVal">0 %</strong>
+    </div>
+    <div class="tel-item">
+      <span>Задний аморт.</span>
+      <strong id="shockVal">0 %</strong>
+    </div>
+  </div>
+
+  <div class="controls-grid">
+    <button class="ctrl-btn" id="btnBack">↺ Назад</button>
+    <button class="ctrl-btn" id="btnFwd">↻ Вперёд</button>
+    <button class="ctrl-btn" id="btnBrake">Тормоз</button>
+    <button class="ctrl-btn" id="btnPedal">Педали</button>
+  </div>
+
+  <div class="selectors-row">
+    <div class="sel-group">
+      <label for="trackSelect">Трасса</label>
+      <select id="trackSelect">
+        <option value="alps">Альпы (Горы)</option>
+        <option value="bigair">Big Air парк</option>
+        <option value="city_street">Город: прямая трасса</option>
+        <option value="city_pump">Городской памп-трек</option>
+        <option value="forest_pump">Лесной памп-трек</option>
+      </select>
+    </div>
+    <div class="sel-group">
+      <label for="bikeSelect">Велосипед</label>
+      <select id="bikeSelect">
+        <option value="v10">Santa Cruz V10</option>
+        <option value="gt">GT Avalanche 2.0</option>
+      </select>
+    </div>
+    <button class="reset-btn" id="resetBtn">Сброс</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let W = 800, H = 500;
+function resize() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = rect.width;
+  H = rect.height;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// --- Аудио движок МТБ ---
+let audioCtx = null;
+let soundEnabled = true;
+let tireGain = null, tireFilter = null;
+let hubTimer = 0;
+
+function initAudio() {
+  if (audioCtx) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  audioCtx = new AC();
+  // Шум шин по грунту/асфальту
+  const bufferSize = audioCtx.sampleRate * 2;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let lastOut = 0;
+  for (let i = 0; i < bufferSize; i++) {
+    const white = Math.random() * 2 - 1;
+    data[i] = (lastOut + (0.04 * white)) / 1.04;
+    lastOut = data[i];
+    data[i] *= 2.5;
+  }
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+  noise.loop = true;
+
+  tireFilter = audioCtx.createBiquadFilter();
+  tireFilter.type = 'lowpass';
+  tireFilter.frequency.value = 320;
+
+  tireGain = audioCtx.createGain();
+  tireGain.gain.value = 0;
+
+  noise.connect(tireFilter);
+  tireFilter.connect(tireGain);
+  tireGain.connect(audioCtx.destination);
+  noise.start();
+}
+
+function playLandingSound(intensity) {
+  if (!soundEnabled || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const vol = Math.min(0.45, intensity * 0.45);
+  if (vol < 0.04) return;
+
+  // Глухой удар покрышек
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(115, now);
+  osc.frequency.exponentialRampToValueAtTime(36, now + 0.16);
+  gain.gain.setValueAtTime(vol, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.19);
+
+  // Шипение демпфера вилки и амортизатора
+  const bufSize = Math.floor(audioCtx.sampleRate * 0.16);
+  const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.4));
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const flt = audioCtx.createBiquadFilter();
+  flt.type = 'bandpass';
+  flt.frequency.value = 1600;
+  const g2 = audioCtx.createGain();
+  g2.gain.setValueAtTime(vol * 0.4, now);
+  g2.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+  src.connect(flt);
+  flt.connect(g2);
+  g2.connect(audioCtx.destination);
+  src.start(now);
+}
+
+function playHubClick(speed) {
+  if (!soundEnabled || !audioCtx || speed < 2) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(2400 + Math.random() * 250, now);
+  osc.frequency.exponentialRampToValueAtTime(900, now + 0.014);
+  gain.gain.setValueAtTime(0.035, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.015);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.016);
+}
+
+// --- Управление ---
